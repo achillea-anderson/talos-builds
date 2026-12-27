@@ -93,6 +93,8 @@ and prefer your own build.
 
 ### Our images' digests
 
+Build b1 for Talos v1.15.0 (kernel ID `c11e955f`) is not listed here yet.
+
 Build **b1 for Talos v1.14.6**: kernel ID `22defed9`, pkgs `v1.14.0-59-ge6ad19d`
 (kernel 6.18.63). Each image is under `ghcr.io/achillea-anderson/rpi_cm-radxa_taco/`.
 
@@ -112,8 +114,7 @@ in full.
 
 1. In `versions.env`: `TALOS_VERSION` to the new release, `PKGS_VERSION` to the
    `PKGS ?=` line of siderolabs/talos's `Makefile` at that tag, and `BUILD` back to `b1`.
-2. Check each patch is still needed in the kernel that pkgs commit uses. For `0001`: does
-   the JMB585 get 64-bit DMA on a BCM2711/2712? For `0002`: does
+2. Check each patch is still needed in the kernel that pkgs commit uses. For `0002`: does
    `BRCM_MSI_FLAGS_SUPPORTED` in `drivers/pci/controller/pcie-brcmstb.c` include
    `MSI_FLAG_PCI_MSIX`? Drop the ones the kernel has. Likewise the fragment: does the new
    `config-arm64` already set the options? If nothing is left, the boards can go back to
@@ -152,8 +153,9 @@ talosctl -n <node> upgrade --image <registry>/<owner>/installer-<board>:<release
 
 The previous system stays on the node's disk; `talosctl rollback` returns to it. To leave
 our build entirely, upgrade to the Image Factory installer for the board's schematic
-(`boards/<board>/schematic.yaml`, `factory.talos.dev/metal-installer/<id>:<release>`); SATA
-then fails again on the TACO until Talos carries the fix.
+(`boards/<board>/schematic.yaml`, `factory.talos.dev/metal-installer/<id>:<release>`); the
+CM4's NVMe and the real-time clock then stop working (and SATA too, on a Talos release whose
+kernel forces 32-bit DMA on the JMB585).
 
 ## Registry space
 

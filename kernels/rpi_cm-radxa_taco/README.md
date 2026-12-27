@@ -7,15 +7,15 @@ every device working: the fewest changes we could find. Everything we change is 
 here with why, the evidence, and when it can go. Nothing else is added: tuning (interrupt
 steering and the like) is machine configuration, recommended under "Node settings".
 
-Tested on Talos v1.14.2 (kernel 6.18.54, siderolabs/pkgs `6c312e4`), on a CM4 (8 GB,
-eMMC) and a CM5 on Radxa TACO v1.3 boards, each with three SATA HDDs on the JMB585 and an
-NVMe (SK hynix Gold P31) in the M.2 slot. See [boards](../../images/rpi_cm-radxa_taco/boards.md).
+The current build is for Talos v1.15.0 (kernel 7.3.10, siderolabs/pkgs `5d965ca`). The
+evidence below is from Talos v1.14.2 (kernel 6.18.54, siderolabs/pkgs `6c312e4`), on a CM4
+(8 GB, eMMC) and a CM5 on Radxa TACO v1.3 boards, each with three SATA HDDs on the JMB585
+and an NVMe (SK hynix Gold P31) in the M.2 slot. See [boards](../../images/rpi_cm-radxa_taco/boards.md).
 
 ## Summary
 
 | Change | Where | Needed for | Goes when |
 |---|---|---|---|
-| Patch 0001: the JMB585 may use 64-bit DMA | `patches/0001-…` | SATA | Talos's kernel carries the revert |
 | Patch 0002: MSI-X for the brcmstb PCIe controller | `patches/0002-…` | NVMe interrupts (and the RTL8125) without `pci=nomsi` | mainline pcie-brcmstb gains MSI-X and Talos ships it |
 | `CONFIG_RTC_DRV_PCF8563=y`, `CONFIG_I2C_GPIO=y` | `config-arm64.fragment` | the TACO's real-time clock | Talos enables both |
 | Module list filtered | `images/rpi_cm-radxa_taco/build.sh`, step 2 | a side effect of `I2C_GPIO=y` | with the line above |
@@ -28,36 +28,11 @@ images do (Pi firmware, then the overlay's U-Boot, then GRUB); the imager's defa
 arm64 disk images, systemd-boot, has no Pi firmware and cannot boot a Pi. No extra kernel
 arguments. The PCIe switch (ASM1806) needs nothing.
 
-## Patch 0001: JMB585 64-bit DMA
-
-**What.** Raspberry Pi's partial revert of upstream commit 105c42566a55 ("ata: ahci:
-force 32-bit DMA for JMicron JMB582/JMB585"), as carried in raspberrypi/linux
-`rpi-6.18.y` (commit 40116166e8e7, pull request #7393, by Phil Elwell).
-
-**Why.** The upstream commit forces a 32-bit DMA mask on the JMB585. On a BCM2712 (CM5)
-the PCIe controller has no usable inbound window below 4 GB, and on the CM4 the RAM sits
-above 4 GB on the PCIe bus as well, so the forced mask makes the controller fail to probe
-(`ahci … error -12`) and no SATA disk appears.
-
-**Evidence.**
-- Stock Talos v1.14.2 on a CM5 TACO: the JMB585 fails with error -12; no SATA disks.
-- The `pcie-32bit-dma-pi5` overlay makes SATA work but breaks the NVMe behind the same
-  PCIe switch, also with a larger swiotlb.
-- Raspberry Pi OS (kernel 6.18.50+rpt, which carries this revert) on the same board: SATA
-  and NVMe together, a parallel read of all disks, and a 500 GiB fio write-verify that
-  passed.
-- Our build with the patch: SATA and NVMe together under a sustained fio load
-  ([disk-load.yaml](../../images/rpi_cm-radxa_taco/tests/disk-load.yaml)) with a clean kernel log, on both
-  boards.
-
-**Check.** `talosctl dmesg | grep -i ahci` shows the JMB585 with `flags: 64bit ncq …`, no
-"forcing 32bit", no error -12.
-
 ## Patch 0002: MSI-X for pcie-brcmstb
 
 **What.** Raspberry Pi's MSI-X support for the BCM2711/BCM2712 PCIe controller's
 internal MSI target, as carried in raspberrypi/linux since 2025-04-02 (commit
-831b46008fa4, in `rpi-6.18.y`, by Jonathan Bell).
+831b46008fa4, in `rpi-6.18.y` and `rpi-7.3.y`, by Jonathan Bell).
 
 **Why.** Mainline's `pcie-brcmstb` offers only MSI and multi-MSI, so every device falls
 back from MSI-X to MSI. The NVMe on the CM4 TACO does not work on plain MSI: its admin
@@ -77,6 +52,17 @@ about 0.4 Gbit/s, with CPU0 saturated in softirq.
 
 **Check.** `talosctl read /proc/interrupts | grep nvme` shows several queues on MSI-X.
 
+## No longer needed: JMB585 64-bit DMA
+
+Builds for Talos v1.14 carried a patch `0001`, Raspberry Pi's partial revert of upstream
+commit 105c42566a55 ("ata: ahci: force 32-bit DMA for JMicron JMB582/JMB585"). The 32-bit
+DMA mask that commit forced makes the JMB585 fail to probe on these boards (`ahci … error
+-12`, no SATA disks), because their RAM sits above 4 GB on the PCIe bus. Kernel 7.3.10 has no
+such rule for the JMB585 any more, so the patch is gone.
+
+**Check.** `talosctl dmesg | grep -i ahci` shows the JMB585 with `flags: 64bit ncq …`, no
+"forcing 32bit", no error -12.
+
 ## The real-time clock
 
 **What.** The TACO has a PCF8563-compatible clock at I2C address 0x51 on GPIO 2 (SDA) and
@@ -95,7 +81,7 @@ is valid.
 and Talos's module copy (`hack/modules-arm64.txt`) fails. `build.sh` drops the listed
 modules the kernel image does not have, and prints each one.
 
-**Fallback.** If Talos ever ships the JMB585 fix but not this driver, our kernel can go
+**Fallback.** If Talos ever ships the MSI-X support but not this driver, our kernel can go
 and a device-tree overlay can describe the clock instead: an `rtc@51` node with
 `compatible = "haoyu,hym8563"` on an `i2c-gpio` bus (Talos has `RTC_DRV_HYM8563`; same
 register layout), shipped in an overlay image derived from `sbc-raspberrypi`.
@@ -125,7 +111,7 @@ line with Talos's compiled-in hardening and Kubernetes' overhead.
 
 ## Upstreaming
 
-The aim is for this repository to shrink: the JMB585 revert and the brcmstb MSI-X support
-belong in the kernel Talos ships, and the RTC options in Talos's arm64 config. Reports to
+The aim is for this repository to shrink: the brcmstb MSI-X support belongs in the
+kernel Talos ships, and the RTC options in Talos's arm64 config. Reports to
 siderolabs/pkgs are planned once the changes have a longer track record, so the reports
 can include reliability data.

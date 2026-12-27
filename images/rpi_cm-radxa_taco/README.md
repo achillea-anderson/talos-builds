@@ -4,9 +4,9 @@ Talos Linux for **Radxa TACO** NAS carrier boards with a Raspberry Pi **Compute 
 or 5**: installer and disk images built on the
 [rpi_cm-radxa_taco kernel](../../kernels/rpi_cm-radxa_taco/README.md).
 
-Stock Talos does not fully support these boards: the TACO's JMB585 SATA controller fails
-to probe (error -12), the CM4's NVMe receives no interrupts without MSI-X, and the
-board's real-time clock has no driver. These images are stock Talos plus only the fixes
+Stock Talos does not fully support these boards: the CM4's NVMe receives no interrupts
+without MSI-X, and the board's real-time clock has no driver. (Up to Talos v1.14 the TACO's
+JMB585 SATA controller could also fail to probe, error -12.) These images are stock Talos plus only the fixes
 for those issues, taken from Raspberry Pi's kernel and Talos's own config options. The
 only extension included is the NIC firmware; add your own on top.
 

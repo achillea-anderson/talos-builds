@@ -2,7 +2,7 @@ Talos kernel patch for Radxa TACO boards (talos-builds, kernels/rpi_cm-radxa_tac
 
 Raspberry Pi's MSI-X support for the BCM2711/BCM2712 PCIe controller's internal MSI
 target, as carried in raspberrypi/linux since 2025-04-02 (commit 831b46008fa4, in
-rpi-6.18.y). Mainline's pcie-brcmstb offers only MSI and multi-MSI, so every device falls
+rpi-6.18.y; rpi-7.3.y has it too). Mainline's pcie-brcmstb offers only MSI and multi-MSI, so every device falls
 back from MSI-X to MSI. The NVMe on the CM4 TACO (SK hynix Gold P31) does not work on MSI:
 its admin commands complete but no interrupt arrives ("QID 0 timeout, completion polled")
 and the boot stalls; with MSI-X under Raspberry Pi OS it works. Evidence:
@@ -30,7 +30,7 @@ Signed-off-by: Jonathan Bell <jonathan@raspberrypi.com>
 diff --git a/drivers/pci/controller/pcie-brcmstb.c b/drivers/pci/controller/pcie-brcmstb.c
 --- a/drivers/pci/controller/pcie-brcmstb.c
 +++ b/drivers/pci/controller/pcie-brcmstb.c
-@@ -473,7 +473,8 @@ static void brcm_pcie_set_outbound_win(struct brcm_pcie *pcie,
+@@ -533,7 +533,8 @@ static void brcm_pcie_set_outbound_win(struct brcm_pcie *pcie,
  				 MSI_FLAG_NO_AFFINITY)
 
  #define BRCM_MSI_FLAGS_SUPPORTED (MSI_GENERIC_FLAGS_MASK	| \
